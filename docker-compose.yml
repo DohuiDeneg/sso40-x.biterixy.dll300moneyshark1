@@ -1,38 +1,39 @@
+# docker-compose.yml
 version: '3.8'
-
 services:
   backend:
     build: ./backend
-    image: slotsxai-backend:latest
     container_name: slotsxai-backend
-    environment:
-      - DATABASE_URL=sqlite:////data/slots.db
-      - YOLO_WEIGHTS=yolov8n.pt
-      - REQUIRE_1WIN=false
-      - SLOT_SCORE_THRESHOLD=3
-      - AUTO_TRAIN_CLS=true
-      - CLS_DATA_DIR=/app/dataset
-      - CLS_OUT_DIR=/app/runs/cls/slots
-      - CLS_MODEL=yolov8n-cls.pt
-      - CLS_EPOCHS=30
-      - CLS_IMG=256
-      - CLS_BATCH=16
-      - REQUIRE_CLASSIFIER=true
-    volumes:
-      - backend-data:/data
     ports:
       - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./slots.db
+      - REQUIRE_CLASSIFIER=false
+      - AUTO_TRAIN_CLS=true
+    volumes:
+      - ./slots-screenshots:/app/slots-screenshots
+      - ./slots_not_selected:/app/slots_not_selected
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
-    image: slotsxai-frontend:latest
     container_name: slotsxai-frontend
-    environment:
-      - VITE_API_BASE=http://localhost:8000
     ports:
-      - "5173:5173"
+      - "80:80"
     depends_on:
       - backend
+    restart: unless-stopped
 
-volumes:
-  backend-data:
-
+  nginx:
+    image: nginx:alpine
+    container_name: slotsxai-nginx
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/nginx/ssl
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
